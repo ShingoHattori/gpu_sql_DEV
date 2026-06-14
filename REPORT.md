@@ -174,7 +174,73 @@ End-to-end is dominated by "how the data gets to HBM":
 
 ---
 
-## 5. Bottom line
+## 5. SSB Q2.1 -- 4-table join + group by + sum (real-workload sample)
+
+The Q1.1 number above is a single hash join.  The user-facing question
+is whether a heavier multi-join query stays as fast.  SSB Q2.1 has
+**four tables** (LINEORDER joined to DATE, PART, SUPPLIER) with
+predicates on PART and SUPPLIER, then GROUP BY (D_YEAR, P_BRAND):
+
+```sql
+SELECT SUM(LO_REVENUE), D_YEAR, P_BRAND
+FROM   LINEORDER, DATE, PART, SUPPLIER
+WHERE  LO_ORDERDATE = D_DATEKEY
+  AND  LO_PARTKEY   = P_PARTKEY
+  AND  LO_SUPPKEY   = S_SUPPKEY
+  AND  P_CATEGORY   = 1
+  AND  S_REGION     = 1
+GROUP BY D_YEAR, P_BRAND
+```
+
+Two GPU variants -- **naive** (3 sequential global-HT lookups per row,
+per-row `atomicAdd` to global output) and **fast** (same lookups, but
+block-private shared-memory output accumulator flushed once at end) --
+both already saturate H100 HBM3 at ~1.4 TB/s probe scan, so they came
+out within 1-4 % of each other.  The dominant gap lives between
+**GPU and CPU**.  Same algorithm, in-DRAM CPU OpenMP baseline:
+
+### Result
+
+![SSB Q2.1 GPU vs CPU](results/plots/ssb_q21_gpu_vs_cpu.png)
+
+![SSB Q2.1 speedup](results/plots/ssb_q21_speedup.png)
+
+| SF | CPU 1-thread | CPU 48-thread | **GPU H100** | **GPU / CPU48** |
+|---:|---:|---:|---:|---:|
+| 1  (6 M rows)   | 38.2 ms  | 1.82 ms  | **0.14 ms** | **13.4×** |
+| 10 (60 M rows)  | 477 ms   | 11.4 ms  | **0.72 ms** | **15.8×** |
+| 25 (150 M rows) | 1221 ms  | 27.7 ms  | **1.67 ms** | **16.6×** |
+
+Probe-only GB/s:
+
+| SF | CPU 48-thread | **GPU H100** | ratio |
+|---:|---:|---:|---:|
+| 1  | 54.6 GB/s  | **996 GB/s**  | 18× |
+| 10 | 84.5 GB/s  | **1405 GB/s** | 17× |
+| 25 | 86.8 GB/s  | **1473 GB/s** | 17× |
+
+All three engines return the same answer (revenue 240,388,724,464 at
+SF=10, 56 non-zero groups).  The CPU 48-thread number is **not** a
+straw-man -- it pins all 48 cores of an Intel Xeon Platinum 8468
+(Sapphire Rapids) and the per-thread accumulator pattern means the
+output `atomicAdd` does not bottleneck.  The GPU still wins by 13-17×
+at all three scale factors because:
+
+1. **HBM3 vs DRAM**: 1.4 TB/s vs 85 GB/s scan -- a 17× peak gap that
+   matches the speedup we measured.
+2. **Hash-table probes from L2**: the GPU L2 absorbs the 3 sequential
+   HT lookups (PART, SUPPLIER, DATE) with no round-trip to HBM after
+   the first warm-up.
+3. **At-scale linear scaling**: SF=1 to SF=25 the GPU goes 0.14 -> 1.67
+   ms (12×) while CPU 48-thread goes 1.82 -> 27.74 ms (15×).  The GPU
+   is the platform that **scales without breaking down** here.
+
+The user-facing rule of thumb: **one H100 ≈ 13-17 × one full Sapphire
+Rapids socket** for 4-table SSB join + group by.
+
+---
+
+## 6. Bottom line
 
 - A single H100 commits up to **25.7 G txn/s** in the easy case (low
   contention, simple update protocol), and **24 M txn/s** in the

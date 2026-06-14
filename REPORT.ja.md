@@ -167,7 +167,69 @@ HBM に届けるか」で決まる:
 
 ---
 
-## 5. 結論
+## 5. SSB Q2.1 — 4 テーブル join + group by + sum (実ワークロード代表)
+
+Q1.1 は単一 join。実ワークロードで気になるのは「join 重いクエリでも速度が
+保たれるか」。SSB Q2.1 は **4 テーブル** (LINEORDER ⋈ DATE / PART / SUPPLIER) +
+PART/SUPPLIER の述語 + GROUP BY (D_YEAR, P_BRAND):
+
+```sql
+SELECT SUM(LO_REVENUE), D_YEAR, P_BRAND
+FROM   LINEORDER, DATE, PART, SUPPLIER
+WHERE  LO_ORDERDATE = D_DATEKEY
+  AND  LO_PARTKEY   = P_PARTKEY
+  AND  LO_SUPPKEY   = S_SUPPKEY
+  AND  P_CATEGORY   = 1
+  AND  S_REGION     = 1
+GROUP BY D_YEAR, P_BRAND
+```
+
+GPU 側を 2 種 — **naive** (各 LO 行に対しグローバル HT 3 連続 lookup + 行ごと
+グローバル `atomicAdd`) と **fast** (同 lookup, output 集約だけ block-private
+shared memory accumulator) — で実装したが、両者とも既に H100 HBM3 を
+~1.4 TB/s probe scan で叩いており差は 1-4% のみ。本当の差は **GPU vs CPU**
+にある。同一アルゴリズム、in-DRAM CPU OpenMP baseline と比較:
+
+### 結果
+
+![SSB Q2.1 GPU vs CPU](results/plots/ssb_q21_gpu_vs_cpu.png)
+
+![SSB Q2.1 speedup](results/plots/ssb_q21_speedup.png)
+
+| SF | CPU 1-thread | CPU 48-thread | **GPU H100** | **GPU / CPU48** |
+|---:|---:|---:|---:|---:|
+| 1  (6 M 行)   | 38.2 ms  | 1.82 ms  | **0.14 ms** | **13.4×** |
+| 10 (60 M 行)  | 477 ms   | 11.4 ms  | **0.72 ms** | **15.8×** |
+| 25 (150 M 行) | 1221 ms  | 27.7 ms  | **1.67 ms** | **16.6×** |
+
+probe フェーズだけの GB/s 比:
+
+| SF | CPU 48-thread | **GPU H100** | 比 |
+|---:|---:|---:|---:|
+| 1  | 54.6 GB/s  | **996 GB/s**  | 18× |
+| 10 | 84.5 GB/s  | **1405 GB/s** | 17× |
+| 25 | 86.8 GB/s  | **1473 GB/s** | 17× |
+
+3 エンジンとも同じ答え (revenue 240,388,724,464 at SF=10, 56 non-zero groups)、
+正答性 ✓。CPU 48-thread の 11.4 ms は **手抜きベースラインではない** —
+Intel Xeon Platinum 8468 (Sapphire Rapids) の全 48 core を使い、per-thread
+accumulator pattern で output `atomicAdd` がボトルネックにならないよう
+チューン済。それでも GPU が 13-17× 上回る理由:
+
+1. **HBM3 vs DRAM**: 1.4 TB/s vs 85 GB/s scan — peak で 17× の差。
+   計測 speedup と一致。
+2. **L2 から HT probe**: GPU L2 が PART/SUPPLIER/DATE の 3 連続 HT 参照を
+   ウォームアップ後吸収し、以降 HBM ラウンドトリップ無し。
+3. **スケールでの線形性**: SF=1→25 で GPU は 0.14→1.67 ms (12×)、
+   CPU 48-thread は 1.82→27.74 ms (15×)。**サイズが伸びても崩れない**
+   のが GPU。
+
+ユーザ向け rule of thumb: **H100 1 枚 ≈ Sapphire Rapids 1 socket (48 core)
+の 13-17 倍** (SSB 4 テーブル join + group by の場合)。
+
+---
+
+## 6. 結論
 
 - 1 H100 で **25.7 G txn/s** (low contention, simple update protocol)、
   最悪 contention でも warp combining で **24 M txn/s** まで救える。
