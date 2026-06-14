@@ -1,5 +1,6 @@
 build/
-results/microbench_*/
+results/*_*/
+gpusql_*.o*
 *.o
 *.lst
 *.cubin

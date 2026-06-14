@@ -34,6 +34,8 @@
 #include <unistd.h>
 #include <sys/stat.h>
 #include <chrono>
+#include <future>
+#include <thread>
 #include <dlfcn.h>     // CHFS dlopen path
 
 using ssb::SSB_DATE_ROWS;
@@ -283,6 +285,8 @@ struct ChfsLib {
     }
 };
 
+enum class ChfsMode { GpuDirect, HostBounce, Concurrent };
+
 static void chfs_load_into_device(ChfsLib& lib, const std::string& path,
                                   void* dev_dst, uint64_t bytes)
 {
@@ -299,13 +303,93 @@ static void chfs_load_into_device(ChfsLib& lib, const std::string& path,
     lib.close(fd);
 }
 
+// Read CHFS file into a HOST buffer, then cudaMemcpy(H2D).  Isolates the
+// GPU-direct path -- if HostBounce gives the right answer and GpuDirect
+// does not, the bug is in the libchfs CUDA-pointer code path on this
+// install rather than in our staging.
+static void chfs_load_into_device_host_bounce(ChfsLib& lib, const std::string& path,
+                                              void* dev_dst, uint64_t bytes)
+{
+    int fd = lib.open(path.c_str(), 0);
+    if (fd < 0) { std::fprintf(stderr, "ERR: chfs_open %s -> %d\n", path.c_str(), fd); std::exit(2); }
+    std::vector<char> host(bytes);
+    char* p = host.data();
+    uint64_t left = bytes; off_t off = 0;
+    while (left) {
+        ssize_t r = lib.pread(fd, p, left, off);
+        if (r < 0) { std::fprintf(stderr, "ERR: chfs_pread %s -> %zd\n", path.c_str(), r); std::exit(2); }
+        if (r == 0) { std::fprintf(stderr, "EOF on chfs %s\n", path.c_str()); std::exit(2); }
+        p += r; left -= r; off += r;
+    }
+    lib.close(fd);
+    CK(cudaMemcpy(dev_dst, host.data(), bytes, cudaMemcpyHostToDevice));
+}
+
+// Concurrent pread: split into chunk-sized slices, fan out across N
+// worker threads.  Mirrors fix #1 from
+// CHFS-UM_DEV/bench/results/CHFS_SLOWNESS_NOTES.md ("the bottleneck is
+// 1 inflight Mercury bulk RPC; let multiple workers issue RPCs").
+// Each worker opens its own fd (chfs_open is cheap) so they don't share
+// any libchfs-internal cursor.
+static void chfs_load_into_device_concurrent(ChfsLib& lib, const std::string& path,
+                                             void* dev_dst, uint64_t bytes,
+                                             int concurrency,
+                                             uint64_t chunk_bytes)
+{
+    if (concurrency <= 1 || bytes <= chunk_bytes) {
+        chfs_load_into_device(lib, path, dev_dst, bytes);
+        return;
+    }
+    std::vector<std::thread> workers;
+    workers.reserve(concurrency);
+    std::vector<std::pair<uint64_t,uint64_t>> slices;
+    for (uint64_t off = 0; off < bytes; off += chunk_bytes) {
+        uint64_t sz = std::min<uint64_t>(chunk_bytes, bytes - off);
+        slices.emplace_back(off, sz);
+    }
+    std::atomic<size_t> next_slice{0};
+    char* dst_base = static_cast<char*>(dev_dst);
+    for (int t = 0; t < concurrency; ++t) {
+        workers.emplace_back([&, t]() {
+            int fd = lib.open(path.c_str(), 0);
+            if (fd < 0) {
+                std::fprintf(stderr, "ERR: chfs_open(t=%d, %s) -> %d\n", t, path.c_str(), fd);
+                std::exit(2);
+            }
+            for (;;) {
+                size_t idx = next_slice.fetch_add(1, std::memory_order_relaxed);
+                if (idx >= slices.size()) break;
+                uint64_t off = slices[idx].first;
+                uint64_t sz  = slices[idx].second;
+                char* p = dst_base + off;
+                uint64_t left = sz; uint64_t cur = off;
+                while (left) {
+                    ssize_t r = lib.pread(fd, p, left, static_cast<off_t>(cur));
+                    if (r < 0) {
+                        std::fprintf(stderr, "ERR: chfs_pread(t=%d) -> %zd\n", t, r);
+                        std::exit(2);
+                    }
+                    if (r == 0) { std::fprintf(stderr, "EOF on chfs %s\n", path.c_str()); std::exit(2); }
+                    p += r; left -= r; cur += r;
+                }
+            }
+            lib.close(fd);
+        });
+    }
+    for (auto& w : workers) w.join();
+}
+
 // -----------------------------------------------------------------
 struct Cfg {
     Tier        tier = Tier::HBM;
     double      sf   = 1.0;
     std::string prefix;          // file path prefix for nvme/lustre/chfs
     int         year_target = 1993;
+    ChfsMode    chfs_mode = ChfsMode::HostBounce;   // safe default; correctness first
+    int         chfs_concurrency = 8;
+    uint64_t    chfs_chunk_bytes = 64ull * 1024 * 1024;
     const char* csv = nullptr;
+    const char* label = "";
 };
 
 int main(int argc, char** argv) {
@@ -321,6 +405,15 @@ int main(int argc, char** argv) {
         else if (!(v = need("--prefix")).empty())  cfg.prefix = v;
         else if (!(v = need("--year")).empty())    cfg.year_target = std::atoi(v.c_str());
         else if (!(v = need("--csv")).empty())     cfg.csv = strdup(v.c_str());
+        else if (!(v = need("--label")).empty())   cfg.label = strdup(v.c_str());
+        else if (!(v = need("--chfs-mode")).empty()) {
+            if (v == "gpu-direct")     cfg.chfs_mode = ChfsMode::GpuDirect;
+            else if (v == "host-bounce") cfg.chfs_mode = ChfsMode::HostBounce;
+            else if (v == "concurrent")  cfg.chfs_mode = ChfsMode::Concurrent;
+            else { std::fprintf(stderr, "ERR: unknown --chfs-mode %s\n", v.c_str()); return 2; }
+        }
+        else if (!(v = need("--chfs-conc")).empty()) cfg.chfs_concurrency = std::atoi(v.c_str());
+        else if (!(v = need("--chfs-chunk-mib")).empty()) cfg.chfs_chunk_bytes = (uint64_t)std::atoi(v.c_str()) * 1024 * 1024;
     }
 
     int dev = 0;
@@ -408,12 +501,24 @@ int main(int argc, char** argv) {
         const char* server = std::getenv("CHFS_SERVER");
         if (lib.init(server) != 0) { std::fprintf(stderr, "ERR: chfs_init failed (CHFS_SERVER=%s)\n", server ? server : "(null)"); return 2; }
         if (lib.set_bulk_cache) lib.set_bulk_cache(1);
-        chfs_load_into_device(lib, ssb::path_d_datekey       (cfg.prefix), T.d_key,  n_dt * sizeof(uint32_t));
-        chfs_load_into_device(lib, ssb::path_d_year          (cfg.prefix), T.d_year, n_dt * sizeof(uint32_t));
-        chfs_load_into_device(lib, ssb::path_lo_orderdate    (cfg.prefix), T.lo_od,  n_lo * sizeof(uint32_t));
-        chfs_load_into_device(lib, ssb::path_lo_quantity     (cfg.prefix), T.lo_qty, n_lo * sizeof(uint8_t));
-        chfs_load_into_device(lib, ssb::path_lo_extendedprice(cfg.prefix), T.lo_ep,  n_lo * sizeof(uint32_t));
-        chfs_load_into_device(lib, ssb::path_lo_discount     (cfg.prefix), T.lo_dsc, n_lo * sizeof(uint8_t));
+        auto load_one = [&](const std::string& path, void* dst, uint64_t bytes) {
+            switch (cfg.chfs_mode) {
+                case ChfsMode::GpuDirect:
+                    chfs_load_into_device(lib, path, dst, bytes); break;
+                case ChfsMode::HostBounce:
+                    chfs_load_into_device_host_bounce(lib, path, dst, bytes); break;
+                case ChfsMode::Concurrent:
+                    chfs_load_into_device_concurrent(lib, path, dst, bytes,
+                                                      cfg.chfs_concurrency,
+                                                      cfg.chfs_chunk_bytes); break;
+            }
+        };
+        load_one(ssb::path_d_datekey       (cfg.prefix), T.d_key,  n_dt * sizeof(uint32_t));
+        load_one(ssb::path_d_year          (cfg.prefix), T.d_year, n_dt * sizeof(uint32_t));
+        load_one(ssb::path_lo_orderdate    (cfg.prefix), T.lo_od,  n_lo * sizeof(uint32_t));
+        load_one(ssb::path_lo_quantity     (cfg.prefix), T.lo_qty, n_lo * sizeof(uint8_t));
+        load_one(ssb::path_lo_extendedprice(cfg.prefix), T.lo_ep,  n_lo * sizeof(uint32_t));
+        load_one(ssb::path_lo_discount     (cfg.prefix), T.lo_dsc, n_lo * sizeof(uint8_t));
         lib.term();
     }
     CK(cudaEventRecord(le1));
@@ -482,10 +587,10 @@ int main(int argc, char** argv) {
         if (fp) {
             std::fseek(fp, 0, SEEK_END);
             if (std::ftell(fp) == 0) {
-                std::fprintf(fp, "query,tier,sf,n_lo,load_ms,build_ms,probe_ms,probe_gbps,revenue,matched,end_to_end_ms\n");
+                std::fprintf(fp, "query,tier,label,sf,n_lo,load_ms,build_ms,probe_ms,probe_gbps,revenue,matched,end_to_end_ms\n");
             }
-            std::fprintf(fp, "\"Q1.1\",\"%s\",%.3f,%llu,%.3f,%.3f,%.3f,%.3f,%llu,%llu,%.3f\n",
-                         tier_names[(int)cfg.tier], cfg.sf,
+            std::fprintf(fp, "\"Q1.1\",\"%s\",\"%s\",%.3f,%llu,%.3f,%.3f,%.3f,%.3f,%llu,%llu,%.3f\n",
+                         tier_names[(int)cfg.tier], cfg.label, cfg.sf,
                          (unsigned long long)n_lo,
                          load_wall, build_ms, probe_ms, probe_gbps,
                          h_rev, h_cnt,

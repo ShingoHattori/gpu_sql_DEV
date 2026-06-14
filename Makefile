@@ -16,6 +16,7 @@ BIN_DIR      := build
 SRCS         := microbench/atomic_throughput.cu \
                 join/hash_join.cu \
                 txn/txn_stm.cu \
+                txn/txn_stm_v2.cu \
                 ssb/ssb_q11.cu
 BINS         := $(patsubst %.cu,$(BIN_DIR)/%,$(SRCS))
 
@@ -30,7 +31,8 @@ all: $(BINS) $(CPU_BINS)
 
 $(BIN_DIR)/%: %.cu
 	@mkdir -p $(dir $@)
-	$(NVCC) $(NVCCFLAGS) -o $@ $< $(if $(findstring ssb/,$<),-ldl,)
+	$(NVCC) $(NVCCFLAGS) -o $@ $< \
+	    $(if $(findstring ssb/,$<),-Xcompiler -fopenmp -ldl,)
 
 $(BIN_DIR)/%: %.cpp
 	@mkdir -p $(dir $@)
