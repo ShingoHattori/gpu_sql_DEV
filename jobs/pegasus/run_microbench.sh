@@ -20,14 +20,21 @@
 #   qsub jobs/pegasus/run_microbench.sh
 
 set -u
-# Self-locate so this works whether you qsub from the repo root or
-# from inside jobs/pegasus/ (842135 hit the latter assumption and
-# landed in /work/0/NBB).  PBS_O_WORKDIR holds the qsub-cwd, which
-# may be either; resolve via the script's own path instead.
-SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)
-REPO_ROOT=$(cd "$SCRIPT_DIR/../.." && pwd)
+# Convention: qsub from the repo root.  NQSV stages job scripts into
+# /var/opt/nec/nqsv/jsv/, so BASH_SOURCE self-locate is unusable
+# (842136 hit this); PBS_O_WORKDIR is the only reliable anchor.
+#
+#   cd ~/work/gpu_sql_DEV
+#   qsub jobs/pegasus/run_microbench.sh
+#
+REPO_ROOT="${PBS_O_WORKDIR:?qsub from repo root: 'cd <repo>; qsub jobs/pegasus/run_microbench.sh'}"
 cd "$REPO_ROOT"
-echo "[launcher] repo_root=$REPO_ROOT  qsub_cwd=${PBS_O_WORKDIR:-unset}"
+# Sanity: the Makefile is the canary that we're at the right cwd.
+if [ ! -f Makefile ]; then
+    echo "ERR: no Makefile at $REPO_ROOT -- did you qsub from the repo root?"
+    exit 2
+fi
+echo "[launcher] repo_root=$REPO_ROOT"
 
 # Pegasus CUDA + Open MPI env (reuse CHFS-UM_DEV's helper since gpu_sql_DEV
 # does not yet have its own).
