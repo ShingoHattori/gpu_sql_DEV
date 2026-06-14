@@ -18,11 +18,21 @@ SRCS         := microbench/atomic_throughput.cu \
                 txn/txn_stm.cu
 BINS         := $(patsubst %.cu,$(BIN_DIR)/%,$(SRCS))
 
-all: $(BINS)
+CXX          ?= g++
+CXXFLAGS     ?= -O3 -std=c++17 -march=native -Wall -Wextra -fopenmp
+
+CPU_SRCS     := cpu/hash_join_cpu.cpp
+CPU_BINS     := $(patsubst %.cpp,$(BIN_DIR)/%,$(CPU_SRCS))
+
+all: $(BINS) $(CPU_BINS)
 
 $(BIN_DIR)/%: %.cu
 	@mkdir -p $(dir $@)
 	$(NVCC) $(NVCCFLAGS) -o $@ $<
+
+$(BIN_DIR)/%: %.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) -o $@ $<
 
 clean:
 	rm -rf $(BIN_DIR)

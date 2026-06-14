@@ -1,0 +1,31 @@
+==== gpusql_txn REQID=842139  Sun Jun 14 23:00:09 JST 2026 ====
+host: bnode070
+name, driver_version, memory.total [MiB], compute_cap
+NVIDIA H100 PCIe, 580.95.05, 81559 MiB, 9.0
+
+make: Nothing to be done for 'all'.
+
+
+==== CFG: rows=1 (max contention)      ====
+device: NVIDIA H100 PCIe sm_90 SMs=114
+rows=1 threads=933888 ops/thr=256 total_ops=239075328
+  contention: 933888.0x threads-per-row
+
+wall=196263.594 ms  commits=9985406  aborts=229089922
+commit_rate=5.088e+04 txn/sec
+abort_rate=95.823%
+retry-histogram (commits at retry count i):
+  retries=0 : 238135
+  retries=1 : 513836
+  retries=2 : 319725
+  retries=3 : 286632
+  retries=4 : 265713
+  retries=5 : 259000
+  retries=6 : 256845
+  retries=7 : 251821
+  retries=8 : 249469
+  retries=9 : 243077
+
+DONE
+
+==== CFG: rows=8                       ====

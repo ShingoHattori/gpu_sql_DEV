@@ -1,0 +1,95 @@
+==== gpusql_hjoin REQID=842138  Sun Jun 14 23:00:09 JST 2026 ====
+host: bnode069
+name, driver_version, memory.total [MiB], compute_cap
+NVIDIA H100 PCIe, 580.95.05, 81559 MiB, 9.0
+
+make: Nothing to be done for 'all'.
+
+
+==== CFG: small  build=1M probe=4M match=50   ====
+device: NVIDIA H100 PCIe sm_90 SMs=114
+build_rows=1048576 probe_rows=4194304 match_pct=50 ht_cap=2097152 (load=0.500)
+
+phase                     wall_ms         GB/s      ops/s
+build (R inserts)           0.064      131.006  1.638e+10
+probe count-only            0.398       42.193  1.055e+10   (hits=525876 count-path)
+probe + materialise         0.248       67.676  1.692e+10   (hits=525876 materialised)
+total (build+probe)         0.312
+
+DONE
+
+==== CFG: med    build=4M probe=16M match=50  ====
+device: NVIDIA H100 PCIe sm_90 SMs=114
+build_rows=4194304 probe_rows=16777216 match_pct=50 ht_cap=8388608 (load=0.500)
+
+phase                     wall_ms         GB/s      ops/s
+build (R inserts)           0.722       46.486  5.811e+09
+probe count-only            0.953       70.452  1.761e+10   (hits=2097488 count-path)
+probe + materialise         0.840       79.888  1.997e+10   (hits=2097488 materialised)
+total (build+probe)         1.562
+
+DONE
+
+==== CFG: large  build=16M probe=64M match=50 ====
+device: NVIDIA H100 PCIe sm_90 SMs=114
+build_rows=16777216 probe_rows=67108864 match_pct=50 ht_cap=33554432 (load=0.500)
+
+phase                     wall_ms         GB/s      ops/s
+build (R inserts)           4.397       30.526  3.816e+09
+probe count-only            3.637       73.799  1.845e+10   (hits=8388655 count-path)
+probe + materialise         4.401       60.993  1.525e+10   (hits=8388655 materialised)
+total (build+probe)         8.798
+
+DONE
+
+==== CFG: match=10%                           ====
+device: NVIDIA H100 PCIe sm_90 SMs=114
+build_rows=4194304 probe_rows=16777216 match_pct=10 ht_cap=8388608 (load=0.500)
+
+phase                     wall_ms         GB/s      ops/s
+build (R inserts)           0.717       46.768  5.846e+09
+probe count-only            0.562      119.428  2.986e+10   (hits=419963 count-path)
+probe + materialise         0.501      134.055  3.351e+10   (hits=419963 materialised)
+total (build+probe)         1.218
+
+DONE
+
+==== CFG: match=90%                           ====
+device: NVIDIA H100 PCIe sm_90 SMs=114
+build_rows=4194304 probe_rows=16777216 match_pct=90 ht_cap=8388608 (load=0.500)
+
+phase                     wall_ms         GB/s      ops/s
+build (R inserts)           0.718       46.747  5.843e+09
+probe count-only            0.983       68.269  1.707e+10   (hits=3775395 count-path)
+probe + materialise         1.022       65.674  1.642e+10   (hits=3775395 materialised)
+total (build+probe)         1.740
+
+DONE
+
+==== CFG: load=0.25 (sparser HT)              ====
+device: NVIDIA H100 PCIe sm_90 SMs=114
+build_rows=4194304 probe_rows=16777216 match_pct=50 ht_cap=16777216 (load=0.250)
+
+phase                     wall_ms         GB/s      ops/s
+build (R inserts)           0.963       34.828  4.354e+09
+probe count-only            1.066       62.951  1.574e+10   (hits=2097488 count-path)
+probe + materialise         0.866       77.480  1.937e+10   (hits=2097488 materialised)
+total (build+probe)         1.830
+
+DONE
+
+==== CFG: load=0.75 (denser HT)               ====
+device: NVIDIA H100 PCIe sm_90 SMs=114
+build_rows=4194304 probe_rows=16777216 match_pct=50 ht_cap=8388608 (load=0.500)
+
+phase                     wall_ms         GB/s      ops/s
+build (R inserts)           0.718       46.709  5.839e+09
+probe count-only            0.952       70.474  1.762e+10   (hits=2097488 count-path)
+probe + materialise         0.839       80.007  2.000e+10   (hits=2097488 materialised)
+total (build+probe)         1.557
+
+DONE
+
+==== summary CSV: results/hash_join_842138/results.csv ====
+22 results/hash_join_842138/results.csv
+DONE Sun Jun 14 23:00:13 JST 2026
