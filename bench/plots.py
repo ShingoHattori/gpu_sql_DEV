@@ -338,20 +338,32 @@ def plot_ssb_q21():
     src = latest("ssb_q21_compare_*")
     if not src:
         print("WARN: no ssb_q21 compare csv"); return
-    rows = read_csv(src)
-    # Group by (mode/threads, sf) -> end_to_end_ms
+    # The CSV mixes two row shapes (CPU has a `threads` column, GPU does
+    # not).  csv.DictReader misaligns the GPU rows -- parse the raw line
+    # split instead and dispatch by mode.
     data = {}
-    for r in rows:
-        q = r["query"].strip('"')
-        if q != "Q2.1": continue
-        mode = r["mode"].strip('"')
-        threads = int(r.get("threads", 0) or 0)
-        if mode == "cpu" and threads == 1:    label = "CPU 1-thread"
-        elif mode == "cpu" and threads == 48: label = "CPU 48-thread"
-        elif mode == "fast":                   label = "GPU H100"
-        else:                                  continue
-        sf = float(r["sf"])
-        data.setdefault(label, {})[sf] = float(r["end_to_end_ms"])
+    with open(src) as fh:
+        next(fh)  # header
+        for line in fh:
+            parts = [p.strip().strip('"') for p in line.strip().split(",")]
+            if not parts or parts[0] != "Q2.1": continue
+            mode = parts[1]
+            if mode == "cpu":
+                # query,mode,threads,sf,n_lo,build_ms,probe_ms,probe_gbps,total,end_to_end_ms
+                threads = int(float(parts[2]))
+                sf = float(parts[3])
+                end_to_end = float(parts[9])
+                label = ("CPU 1-thread" if threads == 1 else
+                         "CPU 48-thread" if threads == 48 else f"CPU {threads}-thread")
+            elif mode in ("fast", "naive"):
+                # query,mode,sf,n_lo,build_ms,probe_ms,probe_gbps,total,end_to_end_ms
+                if mode != "fast": continue
+                sf = float(parts[2])
+                end_to_end = float(parts[8])
+                label = "GPU H100"
+            else:
+                continue
+            data.setdefault(label, {})[sf] = end_to_end
 
     sfs = sorted({sf for d in data.values() for sf in d})
     fig, ax = plt.subplots(figsize=(9, 4.5))
