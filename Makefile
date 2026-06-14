@@ -25,6 +25,7 @@ CXX          ?= g++
 CXXFLAGS     ?= -O3 -std=c++17 -march=native -Wall -Wextra -fopenmp
 
 CPU_SRCS     := cpu/hash_join_cpu.cpp \
+                cpu/ssb_q21_cpu.cpp \
                 ssb/ssb_gen.cpp
 CPU_BINS     := $(patsubst %.cpp,$(BIN_DIR)/%,$(CPU_SRCS))
 
