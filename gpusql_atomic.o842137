@@ -1,0 +1,68 @@
+[launcher] repo_root=/work/0/NBB/shattori/gpu_sql_DEV
+==== gpusql_atomic REQID=842137  Sun Jun 14 22:49:44 JST 2026 ====
+PBS_O_WORKDIR=/work/0/NBB/shattori/gpu_sql_DEV  pwd=/work/0/NBB/shattori/gpu_sql_DEV
+host: bnode068
+name, driver_version, memory.total [MiB], compute_cap
+NVIDIA H100 PCIe, 580.95.05, 81559 MiB, 9.0
+
+/system/apps/ubuntu/22.04-202604/cuda/13.0.2/bin/nvcc
+Cuda compilation tools, release 13.0, V13.0.88
+Build cuda_13.0.r13.0/compiler.36424714_0
+
+==== rebuild on compute node (validates CUDA env match) ====
+rm -rf build
+                ^
+
+microbench/atomic_throughput.cu:179:15: warning: 'double ns_per_op_to_gops(double)' defined but not used [-Wunused-function]
+  179 | static double ns_per_op_to_gops(double ns) {
+      |               ^~~~~~~~~~~~~~~~~
+
+
+==== CFG: default                     ====
+device: NVIDIA H100 PCIe  sm_90  SMs=114
+launch: blocks=3648 threads/block=256 ops/thread=1024 total_threads=933888 total_ops=956301312
+
+test                                      total_ops      threads    wall_ms      ops/sec      ns/op
+----                                      ---------      -------    -------      -------      -----
+atomicAdd / 1 counter                     956301312       933888      23.84    4.011e+10       0.02
+atomicAdd / 1024 shards                   956301312       933888      12.71    7.527e+10       0.01
+atomicAdd warp-combined (1 cnt)            29884416       933888      23.80    1.256e+09       0.80
+CAS spinlock / 1 lock (scaled-down)          233472         3648    1758.90    1.327e+05    7533.67
+CAS spinlock / 1024 shards                956301312       933888   21560.97    4.435e+07      22.55
+hash insert (CAS, cap=2^24, ops/thr=8)        7471104       933888       1.69    4.422e+09       0.23
+
+DONE
+
+==== CFG: ops=4096                     ====
+device: NVIDIA H100 PCIe  sm_90  SMs=114
+launch: blocks=3648 threads/block=256 ops/thread=4096 total_threads=933888 total_ops=3825205248
+
+test                                      total_ops      threads    wall_ms      ops/sec      ns/op
+----                                      ---------      -------    -------      -------      -----
+atomicAdd / 1 counter                    3825205248       933888      95.11    4.022e+10       0.02
+atomicAdd / 1024 shards                  3825205248       933888      50.78    7.533e+10       0.01
+atomicAdd warp-combined (1 cnt)           119537664       933888      95.13    1.257e+09       0.80
+CAS spinlock / 1 lock (scaled-down)          233472         3648    1748.30    1.335e+05    7488.25
+CAS spinlock / 1024 shards               3825205248       933888   86497.25    4.422e+07      22.61
+hash insert (CAS, cap=2^24, ops/thr=8)        7471104       933888       1.69    4.426e+09       0.23
+
+DONE
+
+==== CFG: shards=64                    ====
+
+%NQSV(INFO): Batch job received signal SIGKILL. (Exceeded per-req elapse time limit)
+
+============================================================
+Request ID:             842137.nqsv
+Request Name:           gpusql_atomic
+Queue:                  gpu@nqsv
+Number of Jobs:         1
+User Name:              shattori
+Group Name:             NBB
+Created Request Time:   Sun Jun 14 22:49:37 2026
+Started Request Time:   Sun Jun 14 22:49:44 2026
+Ended Request Time:     Sun Jun 14 23:04:49 2026
+Resources Information:
+  Elapse:               909S
+  Remaining Elapse:     0S
+============================================================

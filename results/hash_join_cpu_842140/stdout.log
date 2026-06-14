@@ -1,0 +1,109 @@
+==== gpusql_hjcpu REQID=842140  Sun Jun 14 23:04:40 JST 2026 ====
+host: bnode069
+
+==== cpuinfo (model + count) ====
+model name	: Intel(R) Xeon(R) Platinum 8468
+online CPUs: 48
+
+make: Nothing to be done for 'all'.
+
+
+==== CFG: 1thr small  build=1M probe=4M match=50   ====
+cpu_baseline threads=1  build_rows=1048576 probe_rows=4194304 match_pct=50 ht_cap=2097152 (load=0.500)
+
+phase                     wall_ms         GB/s      ops/s
+data gen                   27.912
+build (R inserts)          25.796        0.325  4.065e+07
+probe count-only          132.699        0.126  3.161e+07   (hits=525876)
+probe + materialise       134.524        0.125  3.118e+07   (hits=525876)
+total (build+probe)       160.320
+
+DONE
+
+==== CFG: 1thr med    build=4M probe=16M match=50  ====
+cpu_baseline threads=1  build_rows=4194304 probe_rows=16777216 match_pct=50 ht_cap=8388608 (load=0.500)
+
+phase                     wall_ms         GB/s      ops/s
+data gen                  111.575
+build (R inserts)         106.297        0.316  3.946e+07
+probe count-only          566.245        0.119  2.963e+07   (hits=2097488)
+probe + materialise       556.608        0.121  3.014e+07   (hits=2097488)
+total (build+probe)       662.905
+
+DONE
+
+==== CFG: 1thr large  build=16M probe=64M match=50 ====
+cpu_baseline threads=1  build_rows=16777216 probe_rows=67108864 match_pct=50 ht_cap=33554432 (load=0.500)
+
+phase                     wall_ms         GB/s      ops/s
+data gen                  446.122
+build (R inserts)         604.637        0.222  2.775e+07
+probe count-only         2908.480        0.092  2.307e+07   (hits=8388655)
+probe + materialise      2907.394        0.092  2.308e+07   (hits=8388655)
+total (build+probe)      3512.031
+
+DONE
+
+==== CFG: allthr small  build=1M probe=4M match=50   ====
+cpu_baseline threads=48  build_rows=1048576 probe_rows=4194304 match_pct=50 ht_cap=2097152 (load=0.500)
+
+phase                     wall_ms         GB/s      ops/s
+data gen                    1.375
+build (R inserts)           0.822       10.208  1.276e+09
+probe count-only            3.155        5.318  1.330e+09   (hits=525876)
+probe + materialise        31.532        0.532  1.330e+08   (hits=525876)
+total (build+probe)        32.354
+
+DONE
+
+==== CFG: allthr med    build=4M probe=16M match=50  ====
+cpu_baseline threads=48  build_rows=4194304 probe_rows=16777216 match_pct=50 ht_cap=8388608 (load=0.500)
+
+phase                     wall_ms         GB/s      ops/s
+data gen                    3.209
+build (R inserts)           3.187       10.528  1.316e+09
+probe count-only           13.181        5.091  1.273e+09   (hits=2097488)
+probe + materialise       127.238        0.527  1.319e+08   (hits=2097488)
+total (build+probe)       130.425
+
+DONE
+
+==== CFG: allthr large  build=16M probe=64M match=50 ====
+cpu_baseline threads=48  build_rows=16777216 probe_rows=67108864 match_pct=50 ht_cap=33554432 (load=0.500)
+
+phase                     wall_ms         GB/s      ops/s
+data gen                   10.176
+build (R inserts)          21.017        6.386  7.983e+08
+probe count-only           66.578        4.032  1.008e+09   (hits=8388655)
+probe + materialise       533.273        0.503  1.258e+08   (hits=8388655)
+total (build+probe)       554.290
+
+DONE
+
+==== CFG: allthr match=10%                         ====
+cpu_baseline threads=48  build_rows=4194304 probe_rows=16777216 match_pct=10 ht_cap=8388608 (load=0.500)
+
+phase                     wall_ms         GB/s      ops/s
+data gen                    2.333
+build (R inserts)           3.494        9.602  1.200e+09
+probe count-only           12.605        5.324  1.331e+09   (hits=419963)
+probe + materialise        26.649        2.518  6.296e+08   (hits=419963)
+total (build+probe)        30.143
+
+DONE
+
+==== CFG: allthr match=90%                         ====
+cpu_baseline threads=48  build_rows=4194304 probe_rows=16777216 match_pct=90 ht_cap=8388608 (load=0.500)
+
+phase                     wall_ms         GB/s      ops/s
+data gen                    2.279
+build (R inserts)           3.213       10.444  1.306e+09
+probe count-only           11.454        5.859  1.465e+09   (hits=3775395)
+probe + materialise       228.080        0.294  7.356e+07   (hits=3775395)
+total (build+probe)       231.292
+
+DONE
+
+==== summary CSV: results/hash_join_cpu_842140/results.csv ====
+25 results/hash_join_cpu_842140/results.csv
+DONE Sun Jun 14 23:04:51 JST 2026

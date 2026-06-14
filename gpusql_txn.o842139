@@ -1,0 +1,197 @@
+==== gpusql_txn REQID=842139  Sun Jun 14 23:00:09 JST 2026 ====
+host: bnode070
+name, driver_version, memory.total [MiB], compute_cap
+NVIDIA H100 PCIe, 580.95.05, 81559 MiB, 9.0
+
+make: Nothing to be done for 'all'.
+
+
+==== CFG: rows=1 (max contention)      ====
+device: NVIDIA H100 PCIe sm_90 SMs=114
+rows=1 threads=933888 ops/thr=256 total_ops=239075328
+  contention: 933888.0x threads-per-row
+
+wall=196263.594 ms  commits=9985406  aborts=229089922
+commit_rate=5.088e+04 txn/sec
+abort_rate=95.823%
+retry-histogram (commits at retry count i):
+  retries=0 : 238135
+  retries=1 : 513836
+  retries=2 : 319725
+  retries=3 : 286632
+  retries=4 : 265713
+  retries=5 : 259000
+  retries=6 : 256845
+  retries=7 : 251821
+  retries=8 : 249469
+  retries=9 : 243077
+
+DONE
+
+==== CFG: rows=8                       ====
+device: NVIDIA H100 PCIe sm_90 SMs=114
+rows=8 threads=933888 ops/thr=256 total_ops=239075328
+  contention: 116736.0x threads-per-row
+
+wall=96542.898 ms  commits=52639973  aborts=186435355
+commit_rate=5.452e+05 txn/sec
+abort_rate=77.982%
+retry-histogram (commits at retry count i):
+  retries=0 : 2199775
+  retries=1 : 2523273
+  retries=2 : 1642385
+  retries=3 : 1436460
+  retries=4 : 1194293
+  retries=5 : 1099822
+  retries=6 : 980649
+  retries=7 : 916109
+  retries=8 : 831409
+  retries=9 : 782673
+
+DONE
+
+==== CFG: rows=64                      ====
+device: NVIDIA H100 PCIe sm_90 SMs=114
+rows=64 threads=933888 ops/thr=256 total_ops=239075328
+  contention: 14592.0x threads-per-row
+
+wall=34141.125 ms  commits=171964622  aborts=67110706
+commit_rate=5.037e+06 txn/sec
+abort_rate=28.071%
+retry-histogram (commits at retry count i):
+  retries=0 : 16517641
+  retries=1 : 12393889
+  retries=2 : 9936076
+  retries=3 : 8397595
+  retries=4 : 7285593
+  retries=5 : 6413641
+  retries=6 : 5685561
+  retries=7 : 5085400
+  retries=8 : 4608961
+  retries=9 : 4206645
+
+DONE
+
+==== CFG: rows=512                     ====
+device: NVIDIA H100 PCIe sm_90 SMs=114
+rows=512 threads=933888 ops/thr=256 total_ops=239075328
+  contention: 1824.0x threads-per-row
+
+wall=2684.020 ms  commits=226796572  aborts=12278756
+commit_rate=8.450e+07 txn/sec
+abort_rate=5.136%
+retry-histogram (commits at retry count i):
+  retries=0 : 52714627
+  retries=1 : 31991445
+  retries=2 : 22285209
+  retries=3 : 16761342
+  retries=4 : 13085470
+  retries=5 : 10581595
+  retries=6 : 8724753
+  retries=7 : 7291377
+  retries=8 : 6169908
+  retries=9 : 5256397
+
+DONE
+
+==== CFG: rows=4K                      ====
+device: NVIDIA H100 PCIe sm_90 SMs=114
+rows=4096 threads=933888 ops/thr=256 total_ops=239075328
+  contention: 228.0x threads-per-row
+
+wall=332.189 ms  commits=238434101  aborts=641227
+commit_rate=7.178e+08 txn/sec
+abort_rate=0.268%
+retry-histogram (commits at retry count i):
+  retries=0 : 56195034
+  retries=1 : 35178146
+  retries=2 : 24231747
+  retries=3 : 18598702
+  retries=4 : 14536982
+  retries=5 : 11648615
+  retries=6 : 9481550
+  retries=7 : 7820631
+  retries=8 : 6527670
+  retries=9 : 5497215
+
+DONE
+
+==== CFG: rows=64K                     ====
+device: NVIDIA H100 PCIe sm_90 SMs=114
+rows=65536 threads=933888 ops/thr=256 total_ops=239075328
+  contention: 14.2x threads-per-row
+
+wall=174.389 ms  commits=239075328  aborts=0
+commit_rate=1.371e+09 txn/sec
+abort_rate=0.000%
+retry-histogram (commits at retry count i):
+  retries=0 : 125420966
+  retries=1 : 46295736
+  retries=2 : 25157104
+  retries=3 : 15278682
+  retries=4 : 9329339
+  retries=5 : 5978479
+  retries=6 : 3834822
+  retries=7 : 2530234
+  retries=8 : 1672899
+  retries=9 : 1124502
+
+DONE
+
+==== CFG: rows=1M                      ====
+device: NVIDIA H100 PCIe sm_90 SMs=114
+rows=1048576 threads=933888 ops/thr=256 total_ops=239075328
+  contention: low (0.891x threads-per-row)
+
+wall=216.733 ms  commits=239075328  aborts=0
+commit_rate=1.103e+09 txn/sec
+abort_rate=0.000%
+retry-histogram (commits at retry count i):
+  retries=0 : 225701429
+  retries=1 : 11828416
+  retries=2 : 1324299
+  retries=3 : 186497
+  retries=4 : 28930
+  retries=5 : 4768
+  retries=6 : 799
+  retries=7 : 153
+  retries=8 : 27
+  retries=9 : 9
+
+DONE
+
+==== CFG: rows=16M (no contention)     ====
+device: NVIDIA H100 PCIe sm_90 SMs=114
+rows=16777216 threads=933888 ops/thr=256 total_ops=239075328
+  contention: low (0.056x threads-per-row)
+
+wall=204.170 ms  commits=239075328  aborts=0
+commit_rate=1.171e+09 txn/sec
+abort_rate=0.000%
+retry-histogram (commits at retry count i):
+  retries=0 : 237940852
+  retries=1 : 1121879
+  retries=2 : 12411
+  retries=3 : 182
+  retries=4 : 4
+
+DONE
+
+==== summary CSV: results/txn_stm_842139/results.csv ====
+9 results/txn_stm_842139/results.csv
+DONE Sun Jun 14 23:05:44 JST 2026
+
+============================================================
+Request ID:             842139.nqsv
+Request Name:           gpusql_txn
+Queue:                  gpu@nqsv
+Number of Jobs:         1
+User Name:              shattori
+Group Name:             NBB
+Created Request Time:   Sun Jun 14 22:59:57 2026
+Started Request Time:   Sun Jun 14 23:00:09 2026
+Ended Request Time:     Sun Jun 14 23:05:44 2026
+Resources Information:
+  Elapse:               339S
+  Remaining Elapse:     561S
+============================================================
