@@ -1,0 +1,6 @@
+build/
+results/microbench_*/
+*.o
+*.lst
+*.cubin
+*.ptx
