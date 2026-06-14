@@ -332,6 +332,74 @@ def plot_dram_omp_fix():
 
 
 # ------------------------------------------------------------------
+# Plot 7: SSB Q2.1 GPU vs CPU 4-table join speedup
+# ------------------------------------------------------------------
+def plot_ssb_q21():
+    src = latest("ssb_q21_compare_*")
+    if not src:
+        print("WARN: no ssb_q21 compare csv"); return
+    rows = read_csv(src)
+    # Group by (mode/threads, sf) -> end_to_end_ms
+    data = {}
+    for r in rows:
+        q = r["query"].strip('"')
+        if q != "Q2.1": continue
+        mode = r["mode"].strip('"')
+        threads = int(r.get("threads", 0) or 0)
+        if mode == "cpu" and threads == 1:    label = "CPU 1-thread"
+        elif mode == "cpu" and threads == 48: label = "CPU 48-thread"
+        elif mode == "fast":                   label = "GPU H100"
+        else:                                  continue
+        sf = float(r["sf"])
+        data.setdefault(label, {})[sf] = float(r["end_to_end_ms"])
+
+    sfs = sorted({sf for d in data.values() for sf in d})
+    fig, ax = plt.subplots(figsize=(9, 4.5))
+    xs = np.arange(len(sfs))
+    width = 0.27
+    colors = {"CPU 1-thread": "#9ca3af",
+              "CPU 48-thread": "#2563eb",
+              "GPU H100": "#dc2626"}
+    offset = {"CPU 1-thread": -1, "CPU 48-thread": 0, "GPU H100": +1}
+    for label in ("CPU 1-thread", "CPU 48-thread", "GPU H100"):
+        ys = [data.get(label, {}).get(sf, np.nan) for sf in sfs]
+        bars = ax.bar(xs + offset[label] * width, ys, width,
+                      color=colors[label], label=label)
+        for x, y in zip(xs + offset[label] * width, ys):
+            if not np.isnan(y):
+                ax.text(x, y * 1.15, f"{y:.2f}", ha="center", fontsize=8)
+    ax.set_xticks(xs)
+    ax.set_xticklabels([f"SF={sf:.0f}\n({int(sf*6e6)/1e6:.0f}M rows)" for sf in sfs])
+    ax.set_yscale("log")
+    ax.set_ylabel("end-to-end ms (log)")
+    ax.set_title("SSB Q2.1 (4-table join + group by + sum) -- in-memory\n"
+                 "Annotations = wall ms.  H100 vs CPU 48-thread: 13-17x at SF=1-25.")
+    ax.legend()
+    ax.grid(True, axis="y", which="both", linestyle=":", alpha=0.3)
+    save(fig, "ssb_q21_gpu_vs_cpu.png")
+
+    # Speedup line chart
+    fig, ax = plt.subplots(figsize=(8, 4))
+    cpu1   = np.array([data["CPU 1-thread"][sf]  for sf in sfs])
+    cpu48  = np.array([data["CPU 48-thread"][sf] for sf in sfs])
+    gpu    = np.array([data["GPU H100"][sf]      for sf in sfs])
+    ax.plot(sfs, cpu1 / gpu,  "o-", color="#9ca3af", label="GPU vs CPU 1-thread")
+    ax.plot(sfs, cpu48 / gpu, "s-", color="#dc2626", label="GPU vs CPU 48-thread (the headline)")
+    for sf, v in zip(sfs, cpu48 / gpu):
+        ax.text(sf, v * 1.05, f"{v:.1f}x", ha="center", fontsize=10, color="#dc2626")
+    ax.axhline(10, color="black", linestyle="--", alpha=0.5)
+    ax.text(sfs[0], 10.4, "  target = 10x", fontsize=9)
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.set_xlabel("scale factor (LINEORDER rows / 6M)")
+    ax.set_ylabel("speedup factor (log)")
+    ax.set_title("SSB Q2.1 GPU H100 speedup vs CPU baselines (4-table join)")
+    ax.legend()
+    ax.grid(True, which="both", linestyle=":", alpha=0.3)
+    save(fig, "ssb_q21_speedup.png")
+
+
+# ------------------------------------------------------------------
 def main():
     plot_atomic_primitives()
     plot_stm_contention()
@@ -339,6 +407,7 @@ def main():
     plot_hash_join_gpu_vs_cpu()
     plot_ssb_tiers()
     plot_dram_omp_fix()
+    plot_ssb_q21()
 
 
 if __name__ == "__main__":
