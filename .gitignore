@@ -1,5 +1,6 @@
 build/
 results/*_*/
+!results/plots/
 gpusql_*.o*
 *.o
 *.lst
