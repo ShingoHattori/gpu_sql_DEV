@@ -13,7 +13,9 @@ NVCCFLAGS    ?= -O3 -std=c++17 -arch=sm_$(CUDA_ARCH) \
 
 BIN_DIR      := build
 
-SRCS         := microbench/atomic_throughput.cu
+SRCS         := microbench/atomic_throughput.cu \
+                join/hash_join.cu \
+                txn/txn_stm.cu
 BINS         := $(patsubst %.cu,$(BIN_DIR)/%,$(SRCS))
 
 all: $(BINS)

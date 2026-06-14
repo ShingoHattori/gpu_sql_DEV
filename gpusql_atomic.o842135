@@ -1,0 +1,31 @@
+mkdir: cannot create directory 'results': Permission denied
+tee: results/microbench_842135/stdout.log: No such file or directory
+==== gpusql_atomic REQID=842135  Sun Jun 14 22:46:27 JST 2026 ====
+PBS_O_WORKDIR=/work/0/NBB/shattori/gpu_sql_DEV  pwd=/work/0/NBB
+host: bnode068
+name, driver_version, memory.total [MiB], compute_cap
+NVIDIA H100 PCIe, 580.95.05, 81559 MiB, 9.0
+
+/system/apps/ubuntu/22.04-202604/cuda/13.0.2/bin/nvcc
+Cuda compilation tools, release 13.0, V13.0.88
+Build cuda_13.0.r13.0/compiler.36424714_0
+
+==== rebuild on compute node (validates CUDA env match) ====
+make: *** No rule to make target 'clean'.  Stop.
+make: *** No targets specified and no makefile found.  Stop.
+ERR: build/microbench/atomic_throughput not built
+
+============================================================
+Request ID:             842135.nqsv
+Request Name:           gpusql_atomic
+Queue:                  gpu@nqsv
+Number of Jobs:         1
+User Name:              shattori
+Group Name:             NBB
+Created Request Time:   Sun Jun 14 22:46:19 2026
+Started Request Time:   Sun Jun 14 22:46:26 2026
+Ended Request Time:     Sun Jun 14 22:46:27 2026
+Resources Information:
+  Elapse:               5S
+  Remaining Elapse:     895S
+============================================================
