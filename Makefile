@@ -17,7 +17,8 @@ SRCS         := microbench/atomic_throughput.cu \
                 join/hash_join.cu \
                 txn/txn_stm.cu \
                 txn/txn_stm_v2.cu \
-                ssb/ssb_q11.cu
+                ssb/ssb_q11.cu \
+                ssb/ssb_q21.cu
 BINS         := $(patsubst %.cu,$(BIN_DIR)/%,$(SRCS))
 
 CXX          ?= g++
