@@ -20,7 +20,14 @@
 #   qsub jobs/pegasus/run_microbench.sh
 
 set -u
-cd "$PBS_O_WORKDIR/../.."        # repo root
+# Self-locate so this works whether you qsub from the repo root or
+# from inside jobs/pegasus/ (842135 hit the latter assumption and
+# landed in /work/0/NBB).  PBS_O_WORKDIR holds the qsub-cwd, which
+# may be either; resolve via the script's own path instead.
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)
+REPO_ROOT=$(cd "$SCRIPT_DIR/../.." && pwd)
+cd "$REPO_ROOT"
+echo "[launcher] repo_root=$REPO_ROOT  qsub_cwd=${PBS_O_WORKDIR:-unset}"
 
 # Pegasus CUDA + Open MPI env (reuse CHFS-UM_DEV's helper since gpu_sql_DEV
 # does not yet have its own).
