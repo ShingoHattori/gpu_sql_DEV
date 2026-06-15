@@ -94,7 +94,7 @@ def main():
 
     con = duckdb.connect()
     if args.threads:
-        con.execute(f"PRAGMA threads={args.threads};")
+        con.execute(f"SET threads={args.threads};")
     # Register the in-process arrow tables.
     for name, df in tables.items():
         tbl = pa.Table.from_pydict(df)
@@ -102,7 +102,11 @@ def main():
         # Materialise to a real table so DuckDB can build indices / stats.
         con.execute(f"CREATE TABLE T_{name} AS SELECT * FROM {name};")
 
-    threads = con.execute("PRAGMA threads;").fetchone()[0]
+    # DuckDB 1.4 removed "PRAGMA threads;" as a query; use current_setting.
+    try:
+        threads = int(con.execute("SELECT current_setting('threads');").fetchone()[0])
+    except Exception:
+        threads = args.threads or os.cpu_count() or 0
     print(f"duckdb {duckdb.__version__}  threads={threads}  sf={args.sf}  n_lo={n_lo}")
 
     for q in args.query.split(","):
