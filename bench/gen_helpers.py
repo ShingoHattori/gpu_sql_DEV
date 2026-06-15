@@ -7,12 +7,16 @@ import numpy as np
 
 
 def _xorshift32(state: np.ndarray) -> np.ndarray:
-    state = state.astype(np.uint32, copy=False)
+    """Advance the in-place state and return a SNAPSHOT (copy) of the new
+    value.  Callers store `r1, r2, ...` and expect them not to alias the
+    state buffer -- without the copy() every r* would still point at the
+    final state, silently corrupting all the downstream data.  This bug
+    drove a 5x checksum mismatch with the GPU side before being fixed."""
     state ^= state << np.uint32(13)
     state ^= state >> np.uint32(17)
     state ^= state << np.uint32(5)
     state[state == 0] = 1
-    return state
+    return state.copy()
 
 
 def synth(sf, n_lo, n_dt, n_p, n_s, n_c):

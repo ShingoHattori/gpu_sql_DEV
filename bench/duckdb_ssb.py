@@ -66,7 +66,7 @@ QUERIES = {
     """,
     "q41": """
         SELECT D_YEAR, C_NATION,
-               SUM(LO_REVENUE - LO_SUPPLYCOST) AS revenue
+               SUM(CAST(LO_REVENUE AS BIGINT) - CAST(LO_SUPPLYCOST AS BIGINT)) AS revenue
         FROM   LINEORDER, CUSTOMER, SUPPLIER, PART, DATE
         WHERE  LO_CUSTKEY   = C_CUSTKEY
           AND  LO_SUPPKEY   = S_SUPPKEY
