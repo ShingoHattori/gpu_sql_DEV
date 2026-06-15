@@ -90,17 +90,19 @@ def main():
     args = ap.parse_args()
 
     tables = gen_tables(args.sf)
-    n_lo = len(tables["LINEORDER"])
+    n_lo = len(tables["LINEORDER"]["LO_ORDERDATE"])
 
     con = duckdb.connect()
     if args.threads:
         con.execute(f"SET threads={args.threads};")
-    # Register the in-process arrow tables.
+    # Register the in-process arrow tables under a disposable name, then
+    # materialise to the SSB table names directly so queries can be
+    # vanilla SSB SQL (avoiding substring rewrites that would munge
+    # column names like LO_ORDERDATE -> LO_ORT_DATE).
     for name, df in tables.items():
         tbl = pa.Table.from_pydict(df)
-        con.register(name, tbl)
-        # Materialise to a real table so DuckDB can build indices / stats.
-        con.execute(f"CREATE TABLE T_{name} AS SELECT * FROM {name};")
+        con.register(f"_view_{name}", tbl)
+        con.execute(f"CREATE TABLE {name} AS SELECT * FROM _view_{name};")
 
     # DuckDB 1.4 removed "PRAGMA threads;" as a query; use current_setting.
     try:
@@ -114,27 +116,21 @@ def main():
         if q not in QUERIES:
             print(f"WARN: unknown query {q}", file=sys.stderr); continue
         sql = QUERIES[q]
-        # Rewrite table names to T_<name>.
-        sql_real = (sql.replace("LINEORDER", "T_LINEORDER")
-                       .replace("DATE", "T_DATE")
-                       .replace("PART", "T_PART")
-                       .replace("SUPPLIER", "T_SUPPLIER")
-                       .replace("CUSTOMER", "T_CUSTOMER"))
         # warm-up
-        con.execute(sql_real).fetchall()
+        con.execute(sql).fetchall()
         # timed
         t0 = time.perf_counter()
-        rows = con.execute(sql_real).fetchall()
+        rows = con.execute(sql).fetchall()
         wall_ms = (time.perf_counter() - t0) * 1e3
-        # checksum
+        # checksum -- pick the LARGEST numeric in each row (this is the
+        # SUM/revenue column; smaller cols like D_YEAR are dim labels).
         total = 0
         for row in rows:
-            # Some queries return SUM as the first col, others further.
+            mx = 0
             for v in row:
-                if isinstance(v, (int, float)) and v > 1000:
-                    total += int(v); break
-            else:
-                continue
+                if isinstance(v, (int, float)) and v > mx:
+                    mx = int(v)
+            total += mx
         print(f"  {q}: wall={wall_ms:.3f} ms  result_rows={len(rows)}  checksum={total}")
 
         if args.csv:
