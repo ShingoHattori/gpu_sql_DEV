@@ -412,6 +412,102 @@ def plot_ssb_q21():
 
 
 # ------------------------------------------------------------------
+# Plot 8: SSB Q2.1-Q4.1 GPU vs DuckDB (industry-standard OLAP)
+# ------------------------------------------------------------------
+def plot_ssb_vs_duckdb():
+    gpu_src  = latest("ssb_multi_*")
+    duck_src = latest("duckdb_*")
+    if not gpu_src or not duck_src:
+        print("WARN: missing ssb_multi or duckdb csv"); return
+
+    # Load all rows from both into one flat list of (query, engine, sf, ms).
+    pts = []  # list of dicts
+    def load(path):
+        out = []
+        with open(path) as fh:
+            for ln in fh.readlines()[1:]:
+                p = [x.strip().strip('"') for x in ln.strip().split(",")]
+                if len(p) < 9: continue
+                q = p[0]
+                if q.lower() not in ("q11", "q21", "q31", "q41"): continue
+                engine = p[1]
+                sf  = float(p[2])
+                ms  = float(p[8])
+                out.append({"q": q.lower(), "engine": engine, "sf": sf, "ms": ms})
+        return out
+    pts = load(gpu_src) + load(duck_src)
+
+    queries = ["q21", "q31", "q41"]                   # the multi-join ones
+    sfs = sorted({p["sf"] for p in pts if p["q"] in queries})
+
+    # Grouped bar plot at SF=10 (the headline) -- 4 bars per query
+    sf_focus = 10.0
+    series = ["duckdb_1t", "duckdb_48t", "gpu"]
+    colors = {"duckdb_1t": "#9ca3af",
+              "duckdb_48t": "#2563eb",
+              "gpu": "#dc2626"}
+    pretty = {"duckdb_1t": "DuckDB 1-thread",
+              "duckdb_48t": "DuckDB 48-thread",
+              "gpu": "GPU H100"}
+    fig, ax = plt.subplots(figsize=(10, 4.5))
+    xs = np.arange(len(queries))
+    width = 0.27
+    for j, eng in enumerate(series):
+        ys = []
+        for q in queries:
+            v = next((p["ms"] for p in pts
+                       if p["q"] == q and p["sf"] == sf_focus and p["engine"] == eng), None)
+            ys.append(v if v else 0)
+        bars = ax.bar(xs + (j - 1) * width, ys, width,
+                      label=pretty[eng], color=colors[eng])
+        for x, y in zip(xs + (j - 1) * width, ys):
+            if y > 0:
+                ax.text(x, y * 1.1, f"{y:.1f}", ha="center", fontsize=8)
+    ax.set_xticks(xs)
+    ax.set_xticklabels([q.upper().replace("Q", "Q") + " (4-tbl join)"
+                         if q == "q21" else
+                        q.upper() + " (3-dim join)" if q == "q31" else
+                        q.upper() + " (4-dim join)"
+                        for q in queries])
+    ax.set_yscale("log")
+    ax.set_ylabel(f"end-to-end ms at SF={int(sf_focus)} (log)")
+    ax.set_title(f"SSB Q2.1/3.1/4.1 -- GPU H100 vs DuckDB (SF={int(sf_focus)}, 60M rows)\n"
+                 "DuckDB is the standard in-memory OLAP engine; same SQL, same data")
+    ax.legend()
+    ax.grid(True, axis="y", which="both", linestyle=":", alpha=0.3)
+    save(fig, "ssb_vs_duckdb.png")
+
+    # Speedup line per query across SF
+    fig, ax = plt.subplots(figsize=(9, 4.5))
+    for q in queries:
+        ratios = []
+        sfs_q  = []
+        for sf in sfs:
+            gpu_ms  = next((p["ms"] for p in pts if p["q"] == q and p["sf"] == sf and p["engine"] == "gpu"), None)
+            duck_ms = next((p["ms"] for p in pts if p["q"] == q and p["sf"] == sf and p["engine"] == "duckdb_48t"), None)
+            if gpu_ms and duck_ms:
+                ratios.append(duck_ms / gpu_ms)
+                sfs_q.append(sf)
+        if ratios:
+            line, = ax.plot(sfs_q, ratios, marker="o", label=f"{q.upper()} -- 4-table join" if q == "q21" else
+                                                              f"{q.upper()} -- 3-dim join" if q == "q31" else
+                                                              f"{q.upper()} -- 4-dim join")
+            for sf, v in zip(sfs_q, ratios):
+                ax.text(sf, v * 1.05, f"{v:.0f}x", ha="center",
+                        fontsize=10, color=line.get_color())
+    ax.axhline(10, color="black", linestyle="--", alpha=0.5)
+    ax.text(sfs[0], 10.5, "  10x target", fontsize=9)
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.set_xlabel("scale factor (LINEORDER rows / 6M)")
+    ax.set_ylabel("speedup factor (GPU H100 / DuckDB 48-thread, log)")
+    ax.set_title("SSB GPU H100 speedup over DuckDB 48-thread (industry-standard OLAP)")
+    ax.legend()
+    ax.grid(True, which="both", linestyle=":", alpha=0.3)
+    save(fig, "ssb_vs_duckdb_speedup.png")
+
+
+# ------------------------------------------------------------------
 def main():
     plot_atomic_primitives()
     plot_stm_contention()
@@ -420,6 +516,7 @@ def main():
     plot_ssb_tiers()
     plot_dram_omp_fix()
     plot_ssb_q21()
+    plot_ssb_vs_duckdb()
 
 
 if __name__ == "__main__":
